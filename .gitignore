@@ -1,4 +1,12 @@
 .DS_Store
 appdata/
-.*env*
 acme/
+
+# Secrets — jamais versionnés
+.*env*
+.admin_password
+docker-compose.override.yml
+
+# ... sauf le modèle de configuration
+!.env.example
+!.env.production.example

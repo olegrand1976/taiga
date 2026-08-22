@@ -1,6 +1,12 @@
-version: "3.7"
+# ============================================================
+#  Taiga self-hosted — variante LOCALE (sans Traefik / sans TLS)
+#  La gateway nginx est publiée sur http://localhost:${TAIGA_PORT}
+#  La variante cloud d'origine est conservée dans
+#  docker-compose.traefik.yml
+# ============================================================
 
-x-environment: &default-back-environment # Database settings
+x-environment: &default-back-environment
+  # Database settings
   POSTGRES_DB: ${DB_NAME}
   POSTGRES_USER: ${DB_USER}
   POSTGRES_PASSWORD: ${DB_PASS}
@@ -9,8 +15,9 @@ x-environment: &default-back-environment # Database settings
   TAIGA_SECRET_KEY: ${TAIGA_SECRET_KEY}
   TAIGA_SITES_SCHEME: ${TAIGA_SITES_SCHEME}
   TAIGA_SITES_DOMAIN: ${TAIGA_SITES_DOMAIN}
-  TAIGA_SUBPATH: ${TAIGA_SUBPATH} # "" or "/subpath"
-  # Email settings. Uncomment following lines and configure your SMTP server
+  TAIGA_SUBPATH: ${TAIGA_SUBPATH} # "" ou "/subpath"
+  PUBLIC_REGISTER_ENABLED: ${PUBLIC_REGISTER_ENABLED}
+  # Email settings. Décommenter et configurer un serveur SMTP si besoin
   # EMAIL_BACKEND: "django.core.mail.backends.smtp.EmailBackend"
   # DEFAULT_FROM_EMAIL: "no-reply@example.com"
   # EMAIL_USE_TLS: "False"
@@ -19,12 +26,11 @@ x-environment: &default-back-environment # Database settings
   # EMAIL_PORT: 587
   # EMAIL_HOST_USER: "user"
   # EMAIL_HOST_PASSWORD: "password"
-  # Rabbitmq settings
-  # Should be the same as in taiga-async-rabbitmq and taiga-events-rabbitmq
+  # Rabbitmq settings (identiques à taiga-async-rabbitmq / taiga-events-rabbitmq)
   RABBITMQ_USER: ${RABBITMQ_USER}
   RABBITMQ_PASS: ${RABBITMQ_PASS}
   # Telemetry settings
-  ENABLE_TELEMETRY: "True"
+  ENABLE_TELEMETRY: "False"
 
 x-volumes: &default-back-volumes
   - ./appdata/back/static:/taiga-back/static
@@ -32,32 +38,12 @@ x-volumes: &default-back-volumes
   # - ./config.py:/taiga-back/settings/config.py
 
 services:
-  proxy:
-    image: traefik:latest
-    command:
-      - "--api.insecure=true"
-      - "--providers.docker=true"
-      - "--providers.docker.exposedbydefault=false"
-      - "--entrypoints.http.address=:80"
-      - "--entrypoints.https.address=:443"
-      - "--certificatesresolvers.mydnschallenge.acme.dnschallenge=true"
-      - "--certificatesresolvers.mydnschallenge.acme.dnschallenge.provider=digitalocean"
-      - "--certificatesresolvers.mydnschallenge.acme.email=dev@batyr.io"
-      - "--certificatesresolvers.mydnschallenge.acme.storage=/acme.json"
-    environment:
-      - DO_AUTH_TOKEN=${DO_AUTH_TOKEN}
-    ports:
-      - "80:80"
-      - "443:443"
-      - "6969:8080"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ./acme/acme.json:/acme.json
-
   taiga-gateway:
     image: nginx:1.19-alpine
-    # ports:
-    #   - "9000:80"
+    container_name: taiga-gateway
+    restart: unless-stopped
+    ports:
+      - "${TAIGA_PORT}:80"
     volumes:
       - ./taiga.conf:/etc/nginx/conf.d/default.conf
       - ./appdata/back/static:/taiga/static
@@ -66,52 +52,56 @@ services:
       - taiga-front
       - taiga-back
       - taiga-events
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.taiga.rule=Host(`taiga.${DOMAIN_NAME}`)"
-      - "traefik.http.routers.taiga.entryPoints=http"
-      - "traefik.http.routers.taiga.middlewares=https_redirect"
-      - "traefik.http.middlewares.https_redirect.redirectscheme.scheme=https"
-      - "traefik.http.routers.taiga_tls.rule=Host(`taiga.${DOMAIN_NAME}`)"
-      - "traefik.http.routers.taiga_tls.entryPoints=https"
-      - "traefik.http.routers.taiga_tls.tls.certresolver=mydnschallenge"
 
   taiga-db:
     image: postgres:12.3
+    container_name: taiga-db
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASS}
     volumes:
       - ./appdata/db:/var/lib/postgresql/data
-    labels:
-      - "traefik.enable=false"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   taiga-back:
     image: taigaio/taiga-back:latest
+    container_name: taiga-back
+    restart: unless-stopped
     environment: *default-back-environment
     volumes: *default-back-volumes
     depends_on:
-      - taiga-db
-      - taiga-events-rabbitmq
-      - taiga-async-rabbitmq
-    labels:
-      - "traefik.enable=false"
+      taiga-db:
+        condition: service_healthy
+      taiga-events-rabbitmq:
+        condition: service_started
+      taiga-async-rabbitmq:
+        condition: service_started
 
   taiga-async:
     image: taigaio/taiga-back:latest
+    container_name: taiga-async
+    restart: unless-stopped
     entrypoint: ["/taiga-back/docker/async_entrypoint.sh"]
     environment: *default-back-environment
     volumes: *default-back-volumes
     depends_on:
-      - taiga-db
-      - taiga-back
-      - taiga-async-rabbitmq
-    labels:
-      - "traefik.enable=false"
+      taiga-db:
+        condition: service_healthy
+      taiga-back:
+        condition: service_started
+      taiga-async-rabbitmq:
+        condition: service_started
 
   taiga-async-rabbitmq:
     image: rabbitmq:3.8-management-alpine
+    container_name: taiga-async-rabbitmq
+    restart: unless-stopped
     environment:
       RABBITMQ_ERLANG_COOKIE: ${RABBITMQ_ERLANG_COOKIE}
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
@@ -119,33 +109,36 @@ services:
       RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST}
     volumes:
       - ./appdata/mq/async:/var/lib/rabbitmq
-    labels:
-      - "traefik.enable=false"
 
   taiga-front:
     image: taigaio/taiga-front:latest
+    container_name: taiga-front
+    restart: unless-stopped
     environment:
       TAIGA_URL: ${TAIGA_SITES_SCHEME}://${TAIGA_SITES_DOMAIN}
-      TAIGA_WEBSOCKETS_URL: wss://${TAIGA_SITES_DOMAIN}
-      TAIGA_SUBPATH: ${TAIGA_SUBPATH} # "" or "/subpath"
-    labels:
-      - "traefik.enable=false"
+      TAIGA_WEBSOCKETS_URL: ${TAIGA_WEBSOCKETS_SCHEME}://${TAIGA_SITES_DOMAIN}
+      TAIGA_SUBPATH: ${TAIGA_SUBPATH} # "" ou "/subpath"
+      # /!\ le front attend "true"/"false" (JSON), pas "True"/"False" (Python)
+      PUBLIC_REGISTER_ENABLED: ${PUBLIC_REGISTER_ENABLED_FRONT}
+      DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE}
     # volumes:
     #   - ./conf.json:/usr/share/nginx/html/conf.json
 
   taiga-events:
     image: taigaio/taiga-events:latest
+    container_name: taiga-events
+    restart: unless-stopped
     environment:
       RABBITMQ_USER: ${RABBITMQ_USER}
       RABBITMQ_PASS: ${RABBITMQ_PASS}
       TAIGA_SECRET_KEY: ${TAIGA_SECRET_KEY}
     depends_on:
       - taiga-events-rabbitmq
-    labels:
-      - "traefik.enable=false"
 
   taiga-events-rabbitmq:
     image: rabbitmq:3.8-management-alpine
+    container_name: taiga-events-rabbitmq
+    restart: unless-stopped
     environment:
       RABBITMQ_ERLANG_COOKIE: ${RABBITMQ_ERLANG_COOKIE}
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
@@ -153,13 +146,11 @@ services:
       RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST}
     volumes:
       - ./appdata/mq/events:/var/lib/rabbitmq
-    labels:
-      - "traefik.enable=false"
 
   taiga-protected:
     image: taigaio/taiga-protected:latest
+    container_name: taiga-protected
+    restart: unless-stopped
     environment:
       MAX_AGE: 360
       SECRET_KEY: ${TAIGA_SECRET_KEY}
-    labels:
-      - "traefik.enable=false"

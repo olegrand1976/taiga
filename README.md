@@ -1,66 +1,124 @@
-# Taiga (Project Management Tool) Self-Hosted
+# Taiga (Project Management Tool) — Self-Hosted
 
-[Taiga](https://www.taiga.io) is an open source, self-hosted project management tool.
+[Taiga](https://www.taiga.io) est un outil open source de gestion de projet (Scrum / Kanban), auto-hébergé.
 
-This repo is used to configure Taiga in the Cloud (DigitalOcean.com)
+Ce dépôt propose trois configurations :
 
-1. Connect to the remote droplet
+| Fichier | Usage |
+|---|---|
+| `docker-compose.yml` | **Local** — gateway nginx sur `http://localhost:9000`, sans TLS |
+| `docker-compose.traefik.yml` | **Cloud DigitalOcean** — Traefik + Let's Encrypt |
+| `docker-compose.prod.yml` | **Production GCP** — VM + Cloud SQL + LB partagé |
 
-```
-> ssh root@IP_ADDRESS
-```
+---
 
-2. Clone this repo
+## Production GCP (`taiga.ll-it-sc.be`)
 
-```
-> git clone https://user:pass@github.com/kanzitelli/taiga-traefik.git backend
-> cd backend
-```
+Stack : VM `e2-small` (sans IP publique) + Cloud SQL partagé + LB Premedica + MCP Cloud Run.
 
-3. Create and fill up `.env` file
+| Doc | Contenu |
+|-----|---------|
+| [infra/gcp/BACKUP-RESTORE.md](infra/gcp/BACKUP-RESTORE.md) | Backup / restauration |
+| [infra/gcp/COSTS.md](infra/gcp/COSTS.md) | FinOps (~8–15 €/mois) |
+| [MCP.md](MCP.md) | Gateway Cursor |
+| [KORE-INTEGRATION.md](KORE-INTEGRATION.md) | Traçabilité Kore |
 
-```
-> nano .env
-```
+### Déploiement initial
 
-Example of `.env`:
+```bash
+# 1. Infra GCP (SQL, secrets, SA, VM)
+./infra/gcp/predeploy.sh
 
-```
-# [SYSTEM]
-DOMAIN_NAME=domain.com
-DO_AUTH_TOKEN=XXXXXXXXXXXXXXXX
+# 2. Configurer .env depuis le modèle
+cp .env.production.example .env
+# Renseigner secrets depuis Secret Manager :
+#   gcloud secrets versions access latest --secret=taiga-db-password
+#   gcloud secrets versions access latest --secret=taiga-secret-key
+#   etc.
 
-# [TAIGA]
-TAIGA_SECRET_KEY=EbAtKj489gh97g29gvn94g9
-TAIGA_SITES_DOMAIN=taiga.domain.com
-TAIGA_SITES_SCHEME=https
-TAIGA_SUBPATH=
+# 3. Déployer sur la VM
+bash scripts/deploy-prod.sh
 
-# [POSTGRES]
-DB_NAME=taiga
-DB_USER=taiga_admin
-DB_PASS=taigapAsdf21j20h20
-DB_HOST=taiga-db
+# 4. Créer l'admin olegrand
+bash scripts/create-admin.sh
 
-# [RABBITMQ]
-RABBITMQ_USER=taiga_mq_user
-RABBITMQ_PASS=TaiGAMQpsfopfp3
-RABBITMQ_VHOST=taiga
-RABBITMQ_ERLANG_COOKIE=KGj3v94uvbh08h249
-```
+# 5. Domaine + LB
+./infra/gcp/setup-custom-domain.sh
+# DNS OVH : taiga A 34.54.99.89
 
-4. Run `build` script
+# 6. Arrêt nocturne + backups
+./infra/gcp/setup-cost-scheduler.sh
+./infra/gcp/setup-vm-backups.sh
 
-```
-> bash scripts/build.sh
-```
-
-It will setup everything, including ACME (https certificates), PostgreSQL and will run docker.
-
-5. Create super user
-
-```
-> bash scripts/manage.py createsuperuser
+# 7. MCP Cursor
+gcloud builds submit --config=infra/gcp/cloudbuild-mcp.yaml
+bash scripts/setup-mcp-client.sh
 ```
 
-This is based on the original [Taiga docker repo](https://github.com/kaleidos-ventures/taiga-docker).
+Admin par défaut : `olegrand` / `o.legrand1976@gmail.com` — mot de passe généré par `create-admin.sh`.
+
+---
+
+## Installation locale
+
+### 1. Configuration
+
+```bash
+cp .env.example .env
+nano .env   # renseigner les secrets (TAIGA_SECRET_KEY, DB_PASS, RABBITMQ_*)
+```
+
+Génération de secrets :
+
+```bash
+tr -dc 'A-Za-z0-9' </dev/urandom | head -c 50; echo
+```
+
+### 2. Démarrage
+
+```bash
+bash scripts/build.sh
+```
+
+Le script crée l'arborescence `appdata/`, télécharge les images, démarre la stack,
+attend l'API puis lance `collectstatic`.
+
+Taiga est ensuite disponible sur <http://localhost:9000>.
+
+### 3. Créer un compte administrateur
+
+```bash
+bash scripts/manage.sh createsuperuser
+```
+
+---
+
+## Commandes utiles
+
+```bash
+docker compose ps                    # état des services
+docker compose logs -f taiga-back    # logs de l'API
+docker compose restart               # redémarrage
+docker compose down                  # arrêt (les données restent dans appdata/)
+
+bash scripts/manage.sh <commande>    # n'importe quelle commande manage.py
+bash scripts/backup.sh               # backup médias → GCS (prod)
+bash scripts/restore.sh --list       # lister les backups disponibles
+```
+
+---
+
+## Points d'attention
+
+- **`PUBLIC_REGISTER_ENABLED`** existe en **deux** variables, volontairement :
+  le backend Django compare la chaîne à `"True"` (majuscule), le frontend
+  l'injecte tel quel dans un JSON et exige `true` (minuscule).
+- **`collectstatic`** n'est pas lancé par l'entrypoint amont de `taiga-back`.
+  Sans lui, l'admin Django (`/admin/`) s'affiche sans CSS. `scripts/build.sh`
+  s'en charge ; à relancer après une mise à jour d'image.
+- **E-mails** : configurer le bloc `EMAIL_*` dans `.env` (SMTP OVH en prod).
+- **`TAIGA_SITES_DOMAIN`** doit inclure le port en local (`localhost:9000`).
+
+---
+
+Basé sur le [dépôt Taiga docker officiel](https://github.com/kaleidos-ventures/taiga-docker).

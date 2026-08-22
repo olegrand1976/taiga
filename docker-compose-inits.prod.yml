@@ -1,0 +1,24 @@
+# taiga-manage pour prod — Cloud SQL via proxy (sans taiga-db local).
+x-environment: &default-back-environment
+  POSTGRES_DB: ${DB_NAME}
+  POSTGRES_USER: ${DB_USER}
+  POSTGRES_PASSWORD: ${DB_PASS}
+  POSTGRES_HOST: ${DB_HOST}
+  TAIGA_SECRET_KEY: ${TAIGA_SECRET_KEY}
+  RABBITMQ_USER: ${RABBITMQ_USER}
+  RABBITMQ_PASS: ${RABBITMQ_PASS}
+  CELERY_ENABLED: "False"
+
+x-volumes: &default-back-volumes
+  - ./appdata/back/static:/taiga-back/static
+  - ./appdata/back/media:/taiga-back/media
+
+services:
+  taiga-manage:
+    image: taigaio/taiga-back:latest
+    environment: *default-back-environment
+    depends_on:
+      cloud-sql-proxy:
+        condition: service_started
+    entrypoint: "python manage.py"
+    volumes: *default-back-volumes
