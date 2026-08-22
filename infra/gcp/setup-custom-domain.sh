@@ -11,6 +11,15 @@ gcloud config set project "$GCP_PROJECT_ID" >/dev/null
 
 echo "=== taiga — domaine ${TAIGA_CUSTOM_DOMAIN} ==="
 
+echo "→ Vérification DNS (prérequis certificat)"
+mapfile -t DNS_IPS < <(dig +short "${TAIGA_CUSTOM_DOMAIN}" A | sort -u)
+if [[ ${#DNS_IPS[@]} -ne 1 || "${DNS_IPS[0]}" != "${LB_IP}" ]]; then
+  echo "  AVERTISSEMENT: DNS incorrect — ${DNS_IPS[*]:-(aucun)} (attendu: ${LB_IP} unique)"
+  echo "  Corriger OVH avant que le certificat passe ACTIVE, puis : ./infra/gcp/ensure-taiga-ssl.sh"
+else
+  echo "  OK — ${TAIGA_CUSTOM_DOMAIN} → ${LB_IP}"
+fi
+
 if ! gcloud compute instances describe "$TAIGA_VM_NAME" \
   --zone="$GCP_ZONE" --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
   echo "ERREUR: VM ${TAIGA_VM_NAME} introuvable — lancer predeploy.sh d'abord" >&2
@@ -96,33 +105,17 @@ else
     || echo "  (hôte ${TAIGA_CUSTOM_DOMAIN} déjà présent)"
 fi
 
-echo "→ Certificat managé ${TAIGA_CERT_NAME}"
-if ! gcloud compute ssl-certificates describe "$TAIGA_CERT_NAME" \
-  --global --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
-  gcloud compute ssl-certificates create "$TAIGA_CERT_NAME" \
-    --domains="$TAIGA_CUSTOM_DOMAIN" \
-    --global \
-    --project="$GCP_PROJECT_ID"
-fi
-
-echo "→ Ajout certificat au proxy HTTPS ${HTTPS_PROXY}"
-EXISTING_CERTS="$(gcloud compute target-https-proxies describe "$HTTPS_PROXY" \
-  --global --project="$GCP_PROJECT_ID" \
-  --format='value(sslCertificates.basename())' | tr ';' '\n' | tr ',' '\n' | sed '/^$/d' | sort -u)"
-UPDATED_CERTS="$(printf '%s\n' "$EXISTING_CERTS" "$TAIGA_CERT_NAME" | sed '/^$/d' | sort -u | paste -sd, -)"
-gcloud compute target-https-proxies update "$HTTPS_PROXY" \
-  --global \
-  --ssl-certificates="${UPDATED_CERTS}" \
-  --project="$GCP_PROJECT_ID"
-
 cat <<EOF
 
 OK — DNS OVH (zone ll-it-sc.be) :
 
   taiga    A    ${LB_IP}
 
-Vérifier certificat ACTIVE :
-  gcloud compute ssl-certificates describe ${TAIGA_CERT_NAME} --global --format='yaml(managed.domainStatus)'
+Certificat SSL (après DNS correct) :
+  ./infra/gcp/ensure-taiga-ssl.sh --yes
+  ./infra/gcp/check-taiga-ssl.sh
+
+Le domaine est ajouté à ${TAIGA_SSL_CERT} (pas au cert satellite).
 
 Tester :
   curl -I https://${TAIGA_CUSTOM_DOMAIN}/api/v1/

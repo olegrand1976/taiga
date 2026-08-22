@@ -44,13 +44,17 @@ bash scripts/create-admin.sh
 
 # 5. Domaine + LB
 ./infra/gcp/setup-custom-domain.sh
-# DNS OVH : taiga A 34.54.99.89
+# DNS OVH : taiga A 34.54.99.89 (un seul enregistrement A)
 
-# 6. Arrêt nocturne + backups
+# 5b. Certificat HTTPS (cert partagé business-management-domains-cert)
+./infra/gcp/ensure-taiga-ssl.sh --yes
+./infra/gcp/check-taiga-ssl.sh
+
+# 7. Arrêt nocturne + backups
 ./infra/gcp/setup-cost-scheduler.sh
 ./infra/gcp/setup-vm-backups.sh
 
-# 7. MCP Cursor
+# 8. MCP Cursor
 gcloud builds submit --config=infra/gcp/cloudbuild-mcp.yaml
 bash scripts/setup-mcp-client.sh
 ```

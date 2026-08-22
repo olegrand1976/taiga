@@ -36,6 +36,9 @@ TAIGA_VM_DISK_GB="${TAIGA_VM_DISK_GB:-20}"
 TAIGA_IG_NAME="${TAIGA_IG_NAME:-taiga-ig}"
 TAIGA_BACKEND_NAME="${TAIGA_BACKEND_NAME:-taiga-web-backend}"
 TAIGA_PATH_MATCHER="${TAIGA_PATH_MATCHER:-taiga}"
+# Certificat SSL cible pour taiga.ll-it-sc.be (LB partagé Premedica)
+TAIGA_SSL_CERT="${TAIGA_SSL_CERT:-business-management-domains-cert}"
+# Ancien cert satellite (diagnostic uniquement — ne plus y ajouter Taiga)
 TAIGA_CERT_NAME="${TAIGA_CERT_NAME:-ll-it-sc-satellite-cert}"
 TAIGA_HC_NAME="${TAIGA_HC_NAME:-taiga-http-hc}"
 TAIGA_NETWORK_TAG="${TAIGA_NETWORK_TAG:-taiga}"
