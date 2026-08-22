@@ -130,8 +130,8 @@ services:
       TAIGA_SUBPATH: ${TAIGA_SUBPATH} # "" or "/subpath"
     labels:
       - "traefik.enable=false"
-    # volumes:
-    #   - ./conf.json:/usr/share/nginx/html/conf.json
+    volumes:
+      - ./appdata/front/conf.json:/usr/share/nginx/html/conf.json:ro
 
   taiga-events:
     image: taigaio/taiga-events:latest

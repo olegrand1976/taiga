@@ -35,6 +35,7 @@ REMOTE_CMD="
 set -e
 cd ${REMOTE}
 bash scripts/appdata.sh
+bash scripts/render-taiga-front-conf.sh
 docker compose ${PROD_COMPOSE} pull
 docker compose ${PROD_COMPOSE} up -d
 docker compose ${PROD_COMPOSE} restart taiga-gateway

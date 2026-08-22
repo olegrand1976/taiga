@@ -2,6 +2,7 @@
 
 DIRS=(
   'appdata'
+  'appdata/front'
   'appdata/db'
   'appdata/mq'
   'appdata/mq/async'

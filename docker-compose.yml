@@ -121,8 +121,8 @@ services:
       # /!\ le front attend "true"/"false" (JSON), pas "True"/"False" (Python)
       PUBLIC_REGISTER_ENABLED: ${PUBLIC_REGISTER_ENABLED_FRONT}
       DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE}
-    # volumes:
-    #   - ./conf.json:/usr/share/nginx/html/conf.json
+    volumes:
+      - ./appdata/front/conf.json:/usr/share/nginx/html/conf.json:ro
 
   taiga-events:
     image: taigaio/taiga-events:latest
