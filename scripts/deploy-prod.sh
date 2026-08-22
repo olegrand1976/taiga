@@ -37,6 +37,7 @@ cd ${REMOTE}
 bash scripts/appdata.sh
 docker compose ${PROD_COMPOSE} pull
 docker compose ${PROD_COMPOSE} up -d
+docker compose ${PROD_COMPOSE} restart taiga-gateway
 echo 'Attente API...'
 for i in \$(seq 1 60); do
   curl -sf http://localhost/api/v1/ >/dev/null && break

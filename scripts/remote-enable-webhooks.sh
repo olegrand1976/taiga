@@ -26,6 +26,8 @@ gcloud compute ssh "$VM" --zone="$ZONE" --project="$PROJECT" --tunnel-through-ia
    grep -q 'infra/taiga-back/local.py:/taiga-back/settings/local.py' ${REMOTE_DIR}/docker-compose.prod.yml
    cd ${REMOTE_DIR}
    docker compose -f docker-compose.prod.yml up -d taiga-back taiga-async
-   docker compose -f docker-compose.prod.yml ps taiga-back taiga-async"
+   docker compose -f docker-compose.prod.yml restart taiga-gateway
+   curl -sf http://localhost/api/v1/ >/dev/null
+   docker compose -f docker-compose.prod.yml ps taiga-back taiga-async taiga-gateway"
 
 echo "OK — WEBHOOKS_ENABLED actif sur ${VM}"

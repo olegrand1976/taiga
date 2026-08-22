@@ -47,7 +47,18 @@ TAIGA_BASE_URL=https://taiga.ll-it-sc.be ./scripts/taiga-setup-gcp.sh
 ./scripts/setup-kore-webhook.sh
 
 # 3. Validation
+./scripts/check-kore-integration.sh
 cd ../kore && ./scripts/taiga-webhook-smoke.sh
+```
+
+### Tests de contrôle (prod)
+
+```bash
+# Suite complète : garde 401, HMAC Taiga→Kore, lien Kore→Taiga, webhook /test, smoke Kore
+./scripts/check-kore-integration.sh
+
+# Unit tests helpers MCP
+PYTHONPATH=. python3 -m unittest tests/test_kore_integration.py -v
 ```
 
 Sur chaque user story / issue Taiga, renseigner :
