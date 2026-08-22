@@ -18,10 +18,16 @@ RABBITMQ_PASS="$(secret taiga-rabbitmq-password)"
 RABBITMQ_COOKIE="$(secret taiga-rabbitmq-cookie)"
 TAIGA_SECRET="$(secret taiga-secret-key)"
 SMTP_PASS="$(secret taiga-smtp-password)"
+KORE_API_KEY="$(secret kore-taiga-api-key)"
+KORE_MAPPING="$(secret taiga-kore-mapping)"
 
 if [[ -z "$DB_PASS" || -z "$TAIGA_SECRET" ]]; then
   echo "ERREUR: lancer ./infra/gcp/predeploy.sh d'abord" >&2
   exit 1
+fi
+
+if [[ -z "$KORE_MAPPING" ]]; then
+  KORE_MAPPING='{"projects":{"1":{"kore_tenant_id":"00000000-0000-4000-8000-000000000001"}}}'
 fi
 
 cat >"$OUT" <<EOF
@@ -52,6 +58,8 @@ EMAIL_HOST_PASSWORD=${SMTP_PASS}
 DEFAULT_FROM_EMAIL="Taiga LL-IT <o.legrand@ll-it-sc.be>"
 COMPOSE_PROJECT_NAME=taiga
 KORE_API_URL=https://kore.ll-it-sc.be/api/v1
+KORE_API_KEY=${KORE_API_KEY}
+TAIGA_KORE_MAPPING='${KORE_MAPPING}'
 EOF
 
 chmod 600 "$OUT"

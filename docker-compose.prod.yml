@@ -25,6 +25,7 @@ x-environment: &default-back-environment
 x-volumes: &default-back-volumes
   - ./appdata/back/static:/taiga-back/static
   - ./appdata/back/media:/taiga-back/media
+  - ./infra/taiga-back/local.py:/taiga-back/settings/local.py
 
 services:
   cloud-sql-proxy:

@@ -50,6 +50,10 @@ bash scripts/create-admin.sh
 ./infra/gcp/ensure-taiga-ssl.sh --yes
 ./infra/gcp/check-taiga-ssl.sh
 
+# 5c. Webhook Taiga → Kore
+# (côté Kore : taiga-setup-gcp.sh + setup-api-lb-route.sh + redeploy kore-api)
+./scripts/setup-kore-webhook.sh
+
 # 7. Arrêt nocturne + backups
 ./infra/gcp/setup-cost-scheduler.sh
 ./infra/gcp/setup-vm-backups.sh

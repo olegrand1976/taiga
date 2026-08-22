@@ -8,10 +8,11 @@
 | Cloud SQL | Partagé `premedica-db-staging` (base `taiga`) | ~0 € marginal |
 | Load Balancer | Partagé Premedica (`34.54.99.89`) | ~0 € marginal |
 | Cloud Run `taiga-mcp` | min-instances=0, ~512 Mi | ~0–2 € |
+| Cloud NAT `premedica-nat` | Egress VM privée (VPC partagé) | ~3–5 € |
 | GCS backups | `taiga/backups/` + `taiga/media/` | ~1–2 € |
 | Cloud Scheduler | stop/start VM (2 jobs) | ~0,10 € |
 
-**Total estimé : 8–15 €/mois** (hors trafic sortant et mails SMTP).
+**Total estimé : 11–20 €/mois** (hors trafic sortant et mails SMTP).
 
 ## Optimisations actives
 

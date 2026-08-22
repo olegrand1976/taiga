@@ -141,8 +141,45 @@ async def link_issue_to_kore(
     return {"taiga_issue": updated, "kore_demand_id": kore_demand_id}
 
 
+def _kore_link_from_api(raw: dict | None, kore_demand_id: str) -> dict | None:
+    if not raw:
+        return None
+    data = raw.get("data") if isinstance(raw.get("data"), dict) else raw
+    ext_id = data.get("ExternalID") or data.get("externalId") or data.get("external_id")
+    if not ext_id:
+        return None
+    entity_type = (data.get("ExternalType") or data.get("externalType") or "userstory").lower()
+    project_id = data.get("ExternalProjectID") or data.get("externalProjectId")
+    ref = data.get("ExternalRef") or data.get("externalRef")
+    url = data.get("ExternalURL") or data.get("externalUrl") or data.get("external_url")
+    if not url and project_id and ref:
+        base = f"{TAIGA_PUBLIC}/project/{project_id}"
+        url = f"{base}/us/{ref}" if entity_type == "userstory" else f"{base}/issue/{ref}"
+    return {
+        "found": True,
+        "entity_type": entity_type,
+        "project_id": project_id,
+        "ref": ref,
+        "id": ext_id,
+        "subject": None,
+        "url": url,
+        "kore_demand_id": kore_demand_id,
+        "source": "kore_api",
+    }
+
+
 async def find_by_kore_demand(kore_demand_id: str, taiga_project_id: int | None = None) -> dict:
-    """Retrouve user story ou issue Taiga liée à une demand Kore (external_reference)."""
+    """Retrouve user story ou issue Taiga liée à une demand Kore."""
+    kore = KoreClient()
+    try:
+        link = await kore.get_optional(f"/integrations/taiga/links/by-demand/{kore_demand_id}")
+        parsed = _kore_link_from_api(link, kore_demand_id)
+        if parsed:
+            if taiga_project_id is None or parsed.get("project_id") in (None, taiga_project_id):
+                return parsed
+    except Exception:  # noqa: BLE001
+        pass
+
     taiga = TaigaClient()
     await ensure_taiga_ready(taiga)
     touch_activity()
@@ -175,6 +212,7 @@ async def find_by_kore_demand(kore_demand_id: str, taiga_project_id: int | None 
                         "subject": item.get("subject"),
                         "url": url,
                         "kore_demand_id": kore_demand_id,
+                        "source": "taiga_scan",
                     }
 
     return {"found": False, "kore_demand_id": kore_demand_id}

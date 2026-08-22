@@ -23,6 +23,8 @@ TAIGA_CUSTOM_DOMAIN="${TAIGA_CUSTOM_DOMAIN:-taiga.ll-it-sc.be}"
 TAIGA_PUBLIC_URL="${TAIGA_PUBLIC_URL:-https://${TAIGA_CUSTOM_DOMAIN}}"
 
 KORE_API_URL="${KORE_API_URL:-https://kore.ll-it-sc.be/api/v1}"
+KORE_WEBHOOK_URL="${KORE_WEBHOOK_URL:-${KORE_API_URL}/integrations/taiga/webhook}"
+KORE_CUSTOM_DOMAIN="${KORE_CUSTOM_DOMAIN:-kore.ll-it-sc.be}"
 
 # Load Balancer partagé Premedica
 LB_IP="${LB_IP:-34.54.99.89}"

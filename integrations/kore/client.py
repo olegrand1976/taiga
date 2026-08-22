@@ -32,6 +32,14 @@ class KoreClient:
             resp.raise_for_status()
             return resp.json()
 
+    async def get_optional(self, path: str, params: dict[str, Any] | None = None) -> Any | None:
+        async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT) as client:
+            resp = await client.get(f"{self.base_url}{path}", headers=self._headers(), params=params)
+            if resp.status_code == 404:
+                return None
+            resp.raise_for_status()
+            return resp.json()
+
     async def post(self, path: str, data: dict[str, Any]) -> Any:
         async with httpx.AsyncClient(timeout=DEFAULT_TIMEOUT) as client:
             resp = await client.post(f"{self.base_url}{path}", headers=self._headers(), json=data)

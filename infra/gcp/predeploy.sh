@@ -144,7 +144,7 @@ if ! has_secret_version "kore-taiga-api-key"; then
   echo "  AVERTISSEMENT: kore-taiga-api-key absent — créer côté Kore puis ajouter version"
 fi
 if ! has_secret_version "taiga-kore-mapping"; then
-  add_secret_version "taiga-kore-mapping" '{"projects":{}}'
+  add_secret_version "taiga-kore-mapping" '{"projects":{"1":{"kore_tenant_id":"00000000-0000-4000-8000-000000000001"}}}'
 fi
 if [[ -n "${TAIGA_SMTP_PASSWORD:-}" ]]; then
   add_secret_version "taiga-smtp-password" "$TAIGA_SMTP_PASSWORD"
