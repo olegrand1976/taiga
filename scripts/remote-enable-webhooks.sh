@@ -15,13 +15,17 @@ echo "→ Prépare répertoire infra/taiga-back sur ${VM}"
 gcloud compute ssh "$VM" --zone="$ZONE" --project="$PROJECT" --tunnel-through-iap --command \
   "mkdir -p ${REMOTE_DIR}/infra/taiga-back"
 
-echo "→ Copie infra/taiga-back/local.py vers ${VM}:${REMOTE_DIR}"
+echo "→ Copie infra/taiga-back/local.py et docker-compose.prod.yml"
 gcloud compute scp "${ROOT}/infra/taiga-back/local.py" \
-  "${VM}:${REMOTE_DIR}/infra/taiga-back/local.py" \
+  "${ROOT}/docker-compose.prod.yml" \
+  "${VM}:${REMOTE_DIR}/" \
   --zone="$ZONE" --project="$PROJECT" --tunnel-through-iap
 
-echo "→ Redémarrage taiga-back + taiga-async"
 gcloud compute ssh "$VM" --zone="$ZONE" --project="$PROJECT" --tunnel-through-iap --command \
-  "cd ${REMOTE_DIR} && docker compose -f docker-compose.prod.yml restart taiga-back taiga-async"
+  "mkdir -p ${REMOTE_DIR}/infra/taiga-back && mv ${REMOTE_DIR}/local.py ${REMOTE_DIR}/infra/taiga-back/local.py"
+
+echo "→ Recréation taiga-back + taiga-async (montage local.py)"
+gcloud compute ssh "$VM" --zone="$ZONE" --project="$PROJECT" --tunnel-through-iap --command \
+  "cd ${REMOTE_DIR} && docker compose -f docker-compose.prod.yml up -d taiga-back taiga-async"
 
 echo "OK — WEBHOOKS_ENABLED actif sur ${VM}"
