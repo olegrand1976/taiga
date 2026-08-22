@@ -35,17 +35,18 @@ REMOTE_CMD="
 set -e
 cd ${REMOTE}
 bash scripts/appdata.sh
-bash scripts/render-taiga-front-conf.sh
-docker compose ${PROD_COMPOSE} pull
-docker compose ${PROD_COMPOSE} up -d
-docker compose ${PROD_COMPOSE} restart taiga-gateway
+bash scripts/run-with-env.sh bash scripts/render-taiga-front-conf.sh
+test -f appdata/front/conf.json
+bash scripts/run-with-env.sh docker compose ${PROD_COMPOSE} pull
+bash scripts/run-with-env.sh docker compose ${PROD_COMPOSE} up -d
+bash scripts/run-with-env.sh docker compose ${PROD_COMPOSE} restart taiga-gateway
 echo 'Attente API...'
 for i in \$(seq 1 60); do
   curl -sf http://localhost/api/v1/ >/dev/null && break
   sleep 5
 done
-docker compose ${PROD_COMPOSE} run --rm taiga-manage migrate --noinput
-docker compose ${PROD_COMPOSE} run --rm taiga-manage collectstatic --noinput
+bash scripts/run-with-env.sh docker compose ${PROD_COMPOSE} run --rm taiga-manage migrate --noinput
+bash scripts/run-with-env.sh docker compose ${PROD_COMPOSE} run --rm taiga-manage collectstatic --noinput
 "
 
 gcloud compute ssh "$VM" --tunnel-through-iap \

@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.." || exit 1
 
 bash scripts/appdata.sh
 bash scripts/render-taiga-front-conf.sh
+test -f appdata/front/conf.json
 docker compose pull
 docker compose up -d
 

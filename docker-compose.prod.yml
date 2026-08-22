@@ -97,12 +97,7 @@ services:
     image: taigaio/taiga-front:latest
     container_name: taiga-front
     restart: unless-stopped
-    environment:
-      TAIGA_URL: ${TAIGA_SITES_SCHEME}://${TAIGA_SITES_DOMAIN}
-      TAIGA_WEBSOCKETS_URL: wss://${TAIGA_SITES_DOMAIN}
-      TAIGA_SUBPATH: ${TAIGA_SUBPATH}
-      PUBLIC_REGISTER_ENABLED: ${PUBLIC_REGISTER_ENABLED_FRONT}
-      DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-fr}
+    # Config front : appdata/front/conf.json (généré par scripts/render-taiga-front-conf.sh)
     volumes:
       - ./appdata/front/conf.json:/usr/share/nginx/html/conf.json:ro
 
