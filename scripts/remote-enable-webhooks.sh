@@ -11,6 +11,10 @@ ZONE="${GCP_ZONE:-europe-west9-b}"
 PROJECT="${GCP_PROJECT_ID:-premedica-prod-2025}"
 REMOTE_DIR="/opt/taiga"
 
+echo "→ Prépare répertoire infra/taiga-back sur ${VM}"
+gcloud compute ssh "$VM" --zone="$ZONE" --project="$PROJECT" --tunnel-through-iap --command \
+  "mkdir -p ${REMOTE_DIR}/infra/taiga-back"
+
 echo "→ Copie infra/taiga-back/local.py vers ${VM}:${REMOTE_DIR}"
 gcloud compute scp "${ROOT}/infra/taiga-back/local.py" \
   "${VM}:${REMOTE_DIR}/infra/taiga-back/local.py" \
