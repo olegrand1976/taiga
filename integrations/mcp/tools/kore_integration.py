@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+
+import httpx
 
 from integrations.kore.client import KoreClient
 from integrations.mcp.taiga_client import TaigaClient
@@ -11,6 +14,8 @@ from integrations.mcp.wake import ensure_taiga_ready, instance_status, touch_act
 
 TAIGA_PUBLIC = os.environ.get("TAIGA_PUBLIC_URL", "https://taiga.ll-it-sc.be")
 KORE_PUBLIC = os.environ.get("KORE_PUBLIC_URL", "https://kore.ll-it-sc.be")
+
+logger = logging.getLogger(__name__)
 
 
 def _kore_mapping() -> dict:
@@ -141,6 +146,15 @@ async def link_issue_to_kore(
     return {"taiga_issue": updated, "kore_demand_id": kore_demand_id}
 
 
+def _project_id_matches(api_project_id: object, filter_project_id: int | None) -> bool:
+    if filter_project_id is None or api_project_id is None:
+        return True
+    try:
+        return int(api_project_id) == int(filter_project_id)
+    except (TypeError, ValueError):
+        return api_project_id == filter_project_id
+
+
 def _kore_link_from_api(raw: dict | None, kore_demand_id: str) -> dict | None:
     if not raw:
         return None
@@ -171,14 +185,35 @@ def _kore_link_from_api(raw: dict | None, kore_demand_id: str) -> dict | None:
 async def find_by_kore_demand(kore_demand_id: str, taiga_project_id: int | None = None) -> dict:
     """Retrouve user story ou issue Taiga liée à une demand Kore."""
     kore = KoreClient()
+    kore_api_warning: str | None = None
     try:
         link = await kore.get_optional(f"/integrations/taiga/links/by-demand/{kore_demand_id}")
         parsed = _kore_link_from_api(link, kore_demand_id)
-        if parsed:
-            if taiga_project_id is None or parsed.get("project_id") in (None, taiga_project_id):
-                return parsed
-    except Exception:  # noqa: BLE001
-        pass
+        if parsed and _project_id_matches(parsed.get("project_id"), taiga_project_id):
+            return parsed
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        if status in (401, 403):
+            logger.warning("Kore API auth failed for find_by_kore_demand (%s)", status)
+            return {
+                "found": False,
+                "kore_demand_id": kore_demand_id,
+                "kore_api_error": f"Kore API authentication failed (HTTP {status})",
+                "source": "kore_api",
+            }
+        if status < 500:
+            logger.warning("Kore API client error for find_by_kore_demand (%s)", status)
+            return {
+                "found": False,
+                "kore_demand_id": kore_demand_id,
+                "kore_api_error": f"Kore API error (HTTP {status})",
+                "source": "kore_api",
+            }
+        logger.warning("Kore API server error, falling back to Taiga scan (%s)", status)
+        kore_api_warning = f"Kore API unavailable (HTTP {status}), Taiga scan used"
+    except httpx.HTTPError as exc:
+        logger.warning("Kore API unreachable, falling back to Taiga scan: %s", exc)
+        kore_api_warning = f"Kore API unreachable ({exc}), Taiga scan used"
 
     taiga = TaigaClient()
     await ensure_taiga_ready(taiga)
@@ -203,7 +238,7 @@ async def find_by_kore_demand(kore_demand_id: str, taiga_project_id: int | None 
                         url = f"{url_base}/us/{ref}"
                     else:
                         url = f"{url_base}/issue/{ref}"
-                    return {
+                    result = {
                         "found": True,
                         "entity_type": entity_type,
                         "project_id": pid,
@@ -214,8 +249,14 @@ async def find_by_kore_demand(kore_demand_id: str, taiga_project_id: int | None 
                         "kore_demand_id": kore_demand_id,
                         "source": "taiga_scan",
                     }
+                    if kore_api_warning:
+                        result["kore_api_warning"] = kore_api_warning
+                    return result
 
-    return {"found": False, "kore_demand_id": kore_demand_id}
+    result: dict = {"found": False, "kore_demand_id": kore_demand_id}
+    if kore_api_warning:
+        result["kore_api_warning"] = kore_api_warning
+    return result
 
 
 async def sync_kore_users(dry_run: bool = True) -> list[dict]:
