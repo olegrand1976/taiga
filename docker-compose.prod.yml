@@ -74,7 +74,7 @@ services:
     volumes: *default-back-volumes
     depends_on:
       cloud-sql-proxy:
-        condition: service_healthy
+        condition: service_started
       taiga-back:
         condition: service_started
       taiga-async-rabbitmq:

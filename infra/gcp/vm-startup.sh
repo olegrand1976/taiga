@@ -27,7 +27,10 @@ if ! command -v gcloud >/dev/null 2>&1; then
 fi
 
 mkdir -p /opt/taiga
-chown -R root:root /opt/taiga
+# Permet le déploiement via gcloud compute scp (utilisateur IAP)
+if id deploy >/dev/null 2>&1; then
+  chown -R deploy:deploy /opt/taiga
+fi
 
 cat <<'NOTE' > /opt/taiga/README-vm.txt
 Taiga VM — exécuter depuis votre poste :

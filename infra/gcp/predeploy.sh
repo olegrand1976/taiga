@@ -13,6 +13,8 @@ gcloud config set project "$GCP_PROJECT_ID" >/dev/null
 
 echo "=== taiga predeploy — ${GCP_PROJECT_ID} ==="
 
+bash "${SCRIPT_DIR}/setup-nat.sh"
+
 ensure_secret() {
   local name="$1"
   if ! gcloud secrets describe "$name" --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
