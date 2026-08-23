@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Déploie Taiga sur taiga-vm (scp + compose prod + collectstatic).
+# Déploie Taiga sur taiga-vm (tarball staging + compose prod + collectstatic).
 set -euo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
@@ -10,44 +10,84 @@ source infra/gcp/lib/gcp-env.sh 2>/dev/null || true
 VM="${TAIGA_VM_NAME:-taiga-vm}"
 ZONE="${GCP_ZONE:-europe-west9-b}"
 PROJECT="${GCP_PROJECT_ID:-premedica-prod-2025}"
-REMOTE="/opt/taiga"
+REMOTE="${TAIGA_REMOTE_DIR:-/opt/taiga}"
+DEPLOY_USER="${TAIGA_DEPLOY_USER:-olivier}"
 PROD_COMPOSE="-f docker-compose.prod.yml -f docker-compose-inits.prod.yml"
+TMP_ARCHIVE="$(mktemp /tmp/taiga-deploy.XXXXXX.tgz)"
 
-echo "=== deploy-prod → ${VM} ==="
+cleanup() {
+  rm -f "$TMP_ARCHIVE"
+}
+trap cleanup EXIT
 
-if [[ ! -f .env ]] && [[ -f .env.production.example ]]; then
-  echo "AVERTISSEMENT: .env absent — copier .env.production.example et renseigner secrets"
+echo "=== deploy-prod → ${VM} (user: ${DEPLOY_USER}) ==="
+
+if [[ ! -f .env ]]; then
+  echo "ERREUR: .env absent — copier .env.production.example et renseigner les secrets" >&2
   exit 1
 fi
 
-echo "→ Sync fichiers vers ${VM}"
-gcloud compute scp --recurse --tunnel-through-iap \
+echo "→ Archive locale"
+tar czf "$TMP_ARCHIVE" \
+  docker-compose.prod.yml \
+  docker-compose-inits.prod.yml \
+  taiga.conf \
+  scripts \
+  infra
+
+echo "→ Upload vers ${VM}:/tmp"
+gcloud compute scp --tunnel-through-iap \
   --project="$PROJECT" --zone="$ZONE" \
-  docker-compose.prod.yml docker-compose-inits.prod.yml \
-  taiga.conf scripts infra \
-  "${VM}:${REMOTE}/"
+  "$TMP_ARCHIVE" "${VM}:/tmp/taiga-deploy.tgz"
 
 gcloud compute scp --tunnel-through-iap \
   --project="$PROJECT" --zone="$ZONE" \
-  .env "${VM}:${REMOTE}/.env"
+  .env "${VM}:/tmp/taiga.env"
 
-REMOTE_CMD="
-set -e
+REMOTE_SYNC=$(cat <<EOF
+set -euo pipefail
+REMOTE="${REMOTE}"
+DEPLOY_USER="${DEPLOY_USER}"
+
+if ! id "\${DEPLOY_USER}" >/dev/null 2>&1; then
+  echo "ERREUR: utilisateur \${DEPLOY_USER} absent sur la VM" >&2
+  exit 1
+fi
+
+sudo mkdir -p "\${REMOTE}"
+sudo usermod -aG docker "\${DEPLOY_USER}" 2>/dev/null || true
+sudo tar xzf /tmp/taiga-deploy.tgz -C "\${REMOTE}"
+sudo chown -R "\${DEPLOY_USER}:\${DEPLOY_USER}" "\${REMOTE}"
+sudo install -m 640 -o root -g "\${DEPLOY_USER}" /tmp/taiga.env "\${REMOTE}/.env"
+sudo chmod +x "\${REMOTE}"/scripts/*.sh 2>/dev/null || true
+rm -f /tmp/taiga-deploy.tgz /tmp/taiga.env
+echo "Sync OK — \${REMOTE} owned by \${DEPLOY_USER}, .env root:\${DEPLOY_USER} 640"
+EOF
+)
+
+REMOTE_CMD=$(cat <<EOF
+set -euo pipefail
 cd ${REMOTE}
 bash scripts/appdata.sh
-bash scripts/run-with-env.sh bash scripts/render-taiga-front-conf.sh
+bash scripts/render-taiga-front-conf.sh
 test -f appdata/front/conf.json
-bash scripts/run-with-env.sh docker compose ${PROD_COMPOSE} pull
-bash scripts/run-with-env.sh docker compose ${PROD_COMPOSE} up -d
-bash scripts/run-with-env.sh docker compose ${PROD_COMPOSE} restart taiga-gateway
+docker compose ${PROD_COMPOSE} pull
+docker compose ${PROD_COMPOSE} up -d
+docker compose ${PROD_COMPOSE} restart taiga-gateway
 echo 'Attente API...'
 for i in \$(seq 1 60); do
   curl -sf http://localhost/api/v1/ >/dev/null && break
   sleep 5
 done
-bash scripts/run-with-env.sh docker compose ${PROD_COMPOSE} run --rm taiga-manage migrate --noinput
-bash scripts/run-with-env.sh docker compose ${PROD_COMPOSE} run --rm taiga-manage collectstatic --noinput
-"
+curl -sf http://localhost/api/v1/ >/dev/null
+docker compose ${PROD_COMPOSE} run --rm taiga-manage migrate --noinput
+docker compose ${PROD_COMPOSE} run --rm taiga-manage collectstatic --noinput
+EOF
+)
+
+gcloud compute ssh "$VM" --tunnel-through-iap \
+  --project="$PROJECT" --zone="$ZONE" \
+  --command="$REMOTE_SYNC"
 
 gcloud compute ssh "$VM" --tunnel-through-iap \
   --project="$PROJECT" --zone="$ZONE" \

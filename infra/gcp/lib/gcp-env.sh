@@ -67,6 +67,9 @@ TAIGA_BACKUP_PREFIX="${TAIGA_BACKUP_PREFIX:-taiga}"
 
 GITHUB_DEPLOY_SA="${GITHUB_DEPLOY_SA:-github-taiga-deploy}"
 
+# Utilisateur IAP/OS Login pour gcloud compute scp/ssh (deploy-prod.sh)
+TAIGA_DEPLOY_USER="${TAIGA_DEPLOY_USER:-olivier}"
+
 connector_path() {
   echo "projects/${GCP_PROJECT_ID}/locations/${GCP_RUN_REGION}/connectors/${VPC_CONNECTOR}"
 }

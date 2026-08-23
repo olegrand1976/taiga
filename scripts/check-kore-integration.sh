@@ -304,7 +304,11 @@ for item in json.load(open(sys.argv[2])):
 
   if python3 -c "
 import json, sys
-item = json.load(open(sys.argv[1]))
+payload = json.load(open(sys.argv[1]))
+if isinstance(payload, list):
+    item = payload[0] if payload else {}
+else:
+    item = payload if isinstance(payload, dict) else {}
 ext = item.get('external_reference') or []
 sys.exit(0 if len(ext) >= 2 and ext[0] == 'kore' and ext[1] == sys.argv[2] else 1)
 " "$BODY_FILE" "$demand_id"; then

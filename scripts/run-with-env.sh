@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exécute une commande avec les variables de .env chargées.
-# Utilise sudo si .env n'est pas lisible (prod VM : root:root 600).
+# En prod : .env est root:DEPLOY_USER mode 640 (installé par deploy-prod.sh).
+# Fallback sudo si .env illisible (ancienne VM ou permissions cassées).
 set -euo pipefail
 
 cd "$(dirname "$0")/.." || exit 1

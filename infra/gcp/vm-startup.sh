@@ -4,6 +4,9 @@ set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
 
+DEPLOY_USER="${TAIGA_DEPLOY_USER:-olivier}"
+DEPLOY_USERS="${TAIGA_DEPLOY_USERS:-${DEPLOY_USER} deploy}"
+
 apt-get update -qq
 apt-get install -y -qq ca-certificates curl gnupg lsb-release apt-transport-https
 
@@ -27,15 +30,24 @@ if ! command -v gcloud >/dev/null 2>&1; then
 fi
 
 mkdir -p /opt/taiga
-# Permet le déploiement via gcloud compute scp (utilisateur IAP)
-if id deploy >/dev/null 2>&1; then
-  chown -R deploy:deploy /opt/taiga
+
+for user in ${DEPLOY_USERS}; do
+  if id "$user" >/dev/null 2>&1; then
+    usermod -aG docker "$user" 2>/dev/null || true
+    echo "taiga-vm: ${user} ajouté au groupe docker"
+  fi
+done
+
+if id "${DEPLOY_USER}" >/dev/null 2>&1; then
+  chown -R "${DEPLOY_USER}:${DEPLOY_USER}" /opt/taiga
+  echo "taiga-vm: /opt/taiga → ${DEPLOY_USER}"
 fi
 
-cat <<'NOTE' > /opt/taiga/README-vm.txt
+cat <<NOTE > /opt/taiga/README-vm.txt
 Taiga VM — exécuter depuis votre poste :
   bash scripts/deploy-prod.sh
 
+Utilisateur deploy IAP : ${DEPLOY_USER}
 Puis sur la VM :
   cd /opt/taiga && docker compose -f docker-compose.prod.yml ps
 NOTE
