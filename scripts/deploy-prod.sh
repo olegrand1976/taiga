@@ -57,11 +57,15 @@ fi
 sudo mkdir -p "\${REMOTE}"
 sudo usermod -aG docker "\${DEPLOY_USER}" 2>/dev/null || true
 sudo tar xzf /tmp/taiga-deploy.tgz -C "\${REMOTE}"
-sudo chown -R "\${DEPLOY_USER}:\${DEPLOY_USER}" "\${REMOTE}"
+for item in docker-compose.prod.yml docker-compose-inits.prod.yml taiga.conf scripts infra; do
+  if [[ -e "\${REMOTE}/\${item}" ]]; then
+    sudo chown -R "\${DEPLOY_USER}:\${DEPLOY_USER}" "\${REMOTE}/\${item}"
+  fi
+done
 sudo install -m 640 -o root -g "\${DEPLOY_USER}" /tmp/taiga.env "\${REMOTE}/.env"
 sudo chmod +x "\${REMOTE}"/scripts/*.sh 2>/dev/null || true
 rm -f /tmp/taiga-deploy.tgz /tmp/taiga.env
-echo "Sync OK — \${REMOTE} owned by \${DEPLOY_USER}, .env root:\${DEPLOY_USER} 640"
+echo "Sync OK — code synced (appdata/ inchangé), .env root:\${DEPLOY_USER} 640"
 EOF
 )
 
@@ -93,5 +97,19 @@ gcloud compute ssh "$VM" --tunnel-through-iap \
   --project="$PROJECT" --zone="$ZONE" \
   --command="$REMOTE_CMD"
 
+TAIGA_URL="${TAIGA_PUBLIC_URL:-https://taiga.ll-it-sc.be}"
+echo "→ Vérifications HTTPS publiques"
+curl -sf "${TAIGA_URL}/api/v1/" >/dev/null
+curl -sf "${TAIGA_URL}/conf.json" | python3 -c "
+import json, sys
+c = json.load(sys.stdin)
+assert c.get('isSaas') is True, 'isSaas doit être true'
+events = c.get('eventsUrl', '')
+assert events.startswith('wss://'), f'eventsUrl doit être wss://, got {events!r}'
+print(f'  conf.json OK (isSaas=true, eventsUrl={events})')
+"
+
+echo "→ Contrôles intégration Kore"
+bash scripts/check-kore-integration.sh
+
 echo "OK — Taiga prod sur ${VM}"
-echo "Vérifier : curl -I https://taiga.ll-it-sc.be/api/v1/"

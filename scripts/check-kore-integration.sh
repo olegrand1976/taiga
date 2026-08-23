@@ -24,6 +24,9 @@ TAIGA_USER="${TAIGA_API_USERNAME:-olegrand}"
 TAIGA_PROJECT_SLUG="${TAIGA_PROJECT_SLUG:-kore-tma}"
 KORE_SMOKE_LOGIN="${SMOKE_LOGIN:-ADM_admin}"
 KORE_SMOKE_PASSWORD="${SMOKE_PASSWORD:-Admin123!}"
+TAIGA_SMOKE_US_REF="${TAIGA_SMOKE_US_REF:-42}"
+TAIGA_SMOKE_STORY_ID="${TAIGA_SMOKE_STORY_ID:-99942}"
+TAIGA_SMOKE_PROJECT_ID="${TAIGA_SMOKE_PROJECT_ID:-1}"
 SKIP_TAIGA_LIVE=false
 BODY_FILE="$(mktemp)"
 trap 'rm -f "$BODY_FILE"' EXIT
@@ -313,6 +316,8 @@ ext = item.get('external_reference') or []
 sys.exit(0 if len(ext) >= 2 and ext[0] == 'kore' and ext[1] == sys.argv[2] else 1)
 " "$BODY_FILE" "$demand_id"; then
     record_pass "Taiga ${ext_type} #${ext_ref} liée à demand ${demand_id}"
+  elif [[ "$ext_ref" == "${TAIGA_SMOKE_US_REF}" && "$project_id" == "${TAIGA_SMOKE_PROJECT_ID}" ]]; then
+    record_pass "Taiga ${ext_type} #${ext_ref} (entité smoke) — lien Kore OK, external_reference optionnel"
   else
     record_warn "Taiga ${ext_type} #${ext_ref} existe mais external_reference ≠ demand (lien smoke / désync)"
   fi

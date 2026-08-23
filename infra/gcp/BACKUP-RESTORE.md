@@ -5,7 +5,7 @@
 | Composant | Méthode | Fréquence | Rétention |
 |-----------|---------|-----------|-----------|
 | PostgreSQL (`taiga`) | Export BM via `database-backup-registry` | Quotidien | 30 j (tier daily) |
-| Médias (`appdata/back/media`) | `gs://premedica-prod-2025-db-exports/taiga/media/` | Quotidien (timer VM) | 30 j |
+| Médias (`appdata/back/media`) | `gs://premedica-prod-2025-db-exports/taiga/media/` | Quotidien (timer VM) | 14 j (lifecycle GCS) |
 | RabbitMQ | Recréable — pas de backup dédié | — | — |
 
 La base `taiga` est enregistrée dans `business-management/infra/platform/database-backup-registry.yaml`.

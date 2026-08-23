@@ -40,7 +40,8 @@ gcloud secrets versions access latest --secret=taiga-mcp-api-key
 | `list_milestones` | Milestones |
 | `get_taiga_status` | État VM + service |
 | `get_kore_link` | Lien Kore d'une entité Taiga |
-| `sync_kore_users` | Synchronise les utilisateurs Kore → Taiga |
+| `find_by_kore_demand` | Retrouve une entité Taiga par UUID demand Kore |
+| `sync_kore_users` | Synchronise les utilisateurs Kore → Taiga (`dry_run=true` par défaut) |
 
 ### Écriture (`write`)
 
@@ -50,7 +51,21 @@ gcloud secrets versions access latest --secret=taiga-mcp-api-key
 | `update_user_story` | Met à jour une user story |
 | `create_task` | Crée une tâche |
 | `link_user_story_to_kore` | Lie une US à une demand Kore |
-| `link_issue_to_kore` | Lie une issue à une demand Kore |
+| `link_issue_to_kore` | Lie une issue à une demand Kore (met à jour `external_reference` Taiga) |
+
+## Limites connues
+
+- `sync_kore_users` : `dry_run=true` par défaut — passer `dry_run=false` pour persister
+- `link_issue_to_kore` : ne crée pas de lien côté Kore (contrairement à `link_user_story_to_kore`)
+- `find_by_kore_demand` : fallback scan projet Taiga si l'API Kore est indisponible
+
+## Audit prod
+
+```bash
+bash scripts/audit-prod.sh
+```
+
+Vérifie VM, schedulers, backup timer, MCP Cloud Run, startup-script et SSL.
 
 ## Wake-on-demand
 

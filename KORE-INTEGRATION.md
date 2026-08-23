@@ -114,3 +114,19 @@ Webhook URL (enregistrée dans Taiga) :
 ```
 https://kore.ll-it-sc.be/api/v1/integrations/taiga/webhook
 ```
+
+## Phase 3 — Roadmap (non implémentée)
+
+Objectifs envisagés pour aller au-delà des webhooks et du linking manuel MCP :
+
+| Priorité | Fonctionnalité | Description |
+|----------|----------------|-------------|
+| P1 | Sync `external_reference` automatique | Webhook Kore → Taiga met à jour `external_reference` sur création de lien |
+| P2 | Création US/issue depuis demand Kore | Endpoint ou tool MCP `create_from_kore_demand` |
+| P3 | `sync_kore_users` prod-ready | `dry_run=false` par défaut + mapping email robuste |
+| P4 | Tests E2E MCP | Suite pytest contre API Taiga/Kore mockées ou staging |
+| P5 | `link_issue_to_kore` symétrique | Création/mise à jour lien côté Kore comme pour les user stories |
+
+Dépendance externe : dépôt `kore` (`taiga-webhook-smoke.sh`, setup GCP) — non versionné ici.
+
+Audit ops prod : `bash scripts/audit-prod.sh`

@@ -10,3 +10,13 @@ docker-compose.override.yml
 # ... sauf le modèle de configuration
 !.env.example
 !.env.production.example
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Config MCP locale (générée par scripts/setup-mcp-client.sh — contient Bearer token)
+.mcp.json
+
+# Graphify (artefact local)
+graphify-out/

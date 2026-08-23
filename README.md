@@ -61,6 +61,9 @@ bash scripts/create-admin.sh
 # 8. MCP Cursor
 gcloud builds submit --config=infra/gcp/cloudbuild-mcp.yaml
 bash scripts/setup-mcp-client.sh
+
+# Audit ops (VM, schedulers, backup, MCP, SSL)
+bash scripts/audit-prod.sh
 ```
 
 Admin par défaut : `olegrand` / `o.legrand1976@gmail.com` — mot de passe généré par `create-admin.sh`.
