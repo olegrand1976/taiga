@@ -80,18 +80,28 @@ fi
 echo ""
 
 echo "→ [5/6] VM startup-script metadata"
-startup_hash_local="$(sha256sum infra/gcp/vm-startup.sh | awk '{print $1}')"
-startup_hash_remote="$(gcloud compute instances describe "$VM" \
+startup_hash_local="$(python3 -c "
+import hashlib, pathlib
+data = pathlib.Path('infra/gcp/vm-startup.sh').read_bytes().rstrip(b'\n\r') + b'\n'
+print(hashlib.sha256(data).hexdigest())
+")"
+remote_startup="$(mktemp)"
+gcloud compute instances describe "$VM" \
   --project="$PROJECT" --zone="$ZONE" \
-  --format='value(metadata.items[startup-script])' 2>/dev/null | sha256sum | awk '{print $1}')"
-empty_hash="$(echo -n '' | sha256sum | awk '{print $1}')"
-if [[ "$startup_hash_remote" == "$empty_hash" ]]; then
+  --format='value(metadata.items[startup-script])' > "$remote_startup"
+startup_hash_remote="$(python3 -c "
+import hashlib, pathlib, sys
+data = pathlib.Path(sys.argv[1]).read_bytes().rstrip(b'\n\r') + b'\n'
+print(hashlib.sha256(data).hexdigest())
+" "$remote_startup")"
+if [[ ! -s "$remote_startup" ]]; then
   record_fail "startup-script absent — relancer ./infra/gcp/predeploy.sh ou mettre à jour metadata"
 elif [[ "$startup_hash_local" == "$startup_hash_remote" ]]; then
   record_pass "startup-script metadata aligné sur infra/gcp/vm-startup.sh"
 else
   record_fail "startup-script metadata désynchronisé — relancer ./infra/gcp/predeploy.sh"
 fi
+rm -f "$remote_startup"
 echo ""
 
 echo "→ [6/6] SSL / DNS"
